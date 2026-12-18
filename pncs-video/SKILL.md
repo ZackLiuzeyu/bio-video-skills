@@ -9,8 +9,8 @@ description: 用 Blender（3D 动画）+ DaVinci Resolve Studio（Fusion 合成 
 
 ## 0. 环境与硬约束（先确认，再动手）
 
-- 本机：macOS，8 GB 内存。**Blender 和 Resolve 绝不同时运行**（用户明确要求；同时开会内存换页、渲染卡死或崩溃）。启动一个前先 `pgrep -x Resolve` / `pgrep -f "Blender -b"`。
-- 软件：Blender 5.x（`/Applications/Blender.app/Contents/MacOS/Blender`，EEVEE），DaVinci Resolve Studio 18.x（脚本 API 用 `/usr/bin/python3` 调，模块路径见 `scripts/resolve/rv.py`），ffmpeg（无 drawtext 滤镜，文字一律用 PIL 画成 PNG 再叠加），ImageMagick `magick`。
+- 平台：作者环境 macOS（Apple M2，8 GB）；Windows / Linux 可用，路径差异见仓库 README §1.7。**内存 ≤ 16 GB 时 Blender 和 Resolve 绝不同时运行**（同时开会内存换页、渲染卡死或崩溃）。启动一个前先确认另一个没在跑（macOS `pgrep -x Resolve` / `pgrep -f "Blender -b"`；Windows `Get-Process Resolve, blender`）。
+- 软件：Blender 4.x/5.x（EEVEE / Cycles；macOS `/Applications/Blender.app/Contents/MacOS/Blender`，Windows `C:\Program Files\Blender Foundation\Blender x.x\blender.exe`，可用环境变量 `BLENDER` 指定），DaVinci Resolve **Studio** 18.x（外部脚本 API 需 Studio 版；macOS 用 `/usr/bin/python3` 调，Windows 用 64 位 Python 3.6–3.11；模块路径已在 `scripts/resolve/rv.py` 按系统自动选择），ffmpeg（不依赖 drawtext 滤镜，文字一律用 PIL 画成 PNG 再叠加）。
 - 不安装 / 升级软件、不改系统设置、不买插件 / 素材 / AI 额度、不上传项目数据（远程渲染机也要先问）。不覆盖原始工程：改脚本先 `cp x.py x_backup_before_<改动>.py`，重渲前把旧成片改名保留。
 - 磁盘常常只剩 2–3 GB：PNG 序列用完即转视频，及时删自己产生的中间文件（只删自己生成的）；Blender 无落盘需求时直接出 H.264（`--video`）。
 - 不假装成功：每次渲染 / 编码后用 ffprobe 查时长、分辨率、帧数，并抽帧目检。
@@ -42,9 +42,9 @@ description: 用 Blender（3D 动画）+ DaVinci Resolve Studio（Fusion 合成 
 
 ## 3. DaVinci Resolve（Fusion 合成、转场、调色）
 
-文件：`scripts/resolve/rv.py`（连接已运行的 Resolve）、`example_fusion_comp.py`（整套节点搭建模板：Loader / Merge / Transform / ZoomBlur / SoftGlow / BrightnessContrast / 遮罩闪光 / 文字图层，`anim()` 关键帧）、`fusion_render.py`（加 Saver，用 `comp.Render()` 出 PNG 序列——绕过 Deliver 页对脚本改动的合成不生效的问题）、`resolve_ctl.sh`（`quit_resolve` / `start_resolve` / `chunk` 分段渲染函数）。
+文件：`scripts/resolve/rv.py`（连接已运行的 Resolve）、`example_fusion_comp.py`（整套节点搭建模板：Loader / Merge / Transform / ZoomBlur / SoftGlow / BrightnessContrast / 遮罩闪光 / 文字图层，`anim()` 关键帧）、`fusion_render.py`（加 Saver，用 `comp.Render()` 出 PNG 序列——绕过 Deliver 页对脚本改动的合成不生效的问题）、`resolve_ctl.sh`（macOS：`quit_resolve` / `start_resolve` / `chunk` 分段渲染函数）/ `resolve_ctl.ps1`（Windows：`Stop-Resolve` / `Start-Resolve` / `Test-ResolveApi`）。
 
-- 必须用 `/usr/bin/python3` 运行脚本；Resolve 要先开着（`open -a "DaVinci Resolve"` 后轮询 API 就绪）。
+- macOS 必须用 `/usr/bin/python3` 运行 Resolve 脚本（Windows 用 64 位 Python 3.6–3.11）；Resolve 要先开着（macOS `open -a "DaVinci Resolve"`，Windows `resolve_ctl.ps1` 的 `Start-Resolve`，然后轮询 API 就绪）。
 - 工程命名固定，脚本里“有则载入、无则新建”，时间线同名先删再建；节点名用前缀分组（BASE_ / PARTICLES_ / TRANSITION_ / TEXT_ / FINAL_COLOR_），方便后续脚本按名字改。
 - **屏幕锁定时**“Render completed!”提示框关不掉，会阻塞 API（调用返回 None）：每个渲染任务前后 `quit_resolve` → `start_resolve`。不要往锁屏界面打字。用户在旁时由我自己关掉 Resolve 弹窗。
 - 大合成（>200 帧）分段渲染（每段 110–220 帧，段间重启 Resolve），逐帧 `mv` 合并进主序列（不要 `rm -rf` 后整体移动——磁盘满时会丢帧）。Resolve 内存不足会崩（出现 `-reportCrash` 进程）。
@@ -124,7 +124,9 @@ description: 用 Blender（3D 动画）+ DaVinci Resolve Studio（Fusion 合成 
 
 ## 13. 混音（Fairlight，必须在达芬奇里做）
 脚本：`scripts/resolve/build_audio_mix_timeline.py`（V1 字幕画面、A1 逐句配音按 recordFrame 定位、A2 原始音乐，只建时间线，不做处理）。
-- Resolve 18.1 脚本 API 不能设音量 / EQ / 动态 / 音轨效果（音频 TimelineItem.GetProperty() 为空），只能在 Fairlight 页屏幕操作（computer-use 全屏控制；先请用户别动鼠标——指针被动过会报 “pointer is not where Claude moved it”，重试即可；用户说“等下”就立刻释放控制）。
+- Resolve 18.1 脚本 API 不能设音量 / EQ / 动态 / 音轨效果（音频 TimelineItem.GetProperty() 为空），只能在 Fairlight 页界面里操作，两种方式：
+  - **助手有屏幕控制能力**（如 Claude Code 的 Computer Use）：自己操作。先请用户别动鼠标；指针被用户动过会报错，重新激活 Resolve 再试；用户说“等下”立刻释放控制。下面的像素坐标 / 拖动比例按 1389×868 逻辑分辨率、中文界面记录，环境不同先截图重新定位。
+  - **没有屏幕控制**（Codex CLI、Gemini CLI 等纯命令行助手）：把下面的人声 / 音乐参数整理成逐步清单（哪条轨 → 哪个窗口 → 哪个旋钮 → 目标值）交给用户在 Fairlight 里手动设置，用户保存后再由脚本渲染、测响度、查杂音。
 - 操作要点（调音台在右侧，向下滚动可看到“均衡器”行）：
   - 推子直接上下拖（约 3.7 px/dB），看推子上方数值核对；
   - Track FX “Voice Iso”（语音隔离 = 降噪）**单击**开关（黄色 = 开）；双击会再切换一次，别双击；

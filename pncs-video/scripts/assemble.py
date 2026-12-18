@@ -75,7 +75,10 @@ if SHORT:
 else:
     OPEN_SUBS = []
 KEY = ["Z万", "N%", "Y万元", "分子开关", "qPCR", "X万元", "早期、无创", "试剂盒", "第5年", "AUC达0.9x", "500例", "关键分子GeneX", "原发病", "目标疾病", "失衡", "铁代谢", "GeneX-siRNA", "GeneX", "500例", "灵敏度", "特异度", "0.9x", "示例项目", "更早识别、持续监测"]
-FONT = os.path.expanduser("~/Library/Fonts/SourceHanSans-VF.otf.ttc")
+_FONT_CANDIDATES = [os.environ.get("FONT_PATH", ""), "~/Library/Fonts/SourceHanSans-VF.otf.ttc", "/Library/Fonts/SourceHanSans-VF.otf.ttc",   # macOS
+    os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts\SourceHanSans-VF.otf.ttc"), r"C:\Windows\Fonts\SourceHanSans-VF.otf.ttc",   # Windows
+    "~/.local/share/fonts/SourceHanSans-VF.otf.ttc", "/usr/share/fonts/opentype/source-han-sans/SourceHanSans-VF.otf.ttc"]   # Linux
+FONT = next((os.path.expanduser(p) for p in _FONT_CANDIDATES if p and os.path.exists(os.path.expanduser(p))), os.path.expanduser(_FONT_CANDIDATES[1]))
 
 
 def dur(p): return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p]).decode())

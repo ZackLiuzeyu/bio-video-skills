@@ -7,7 +7,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageEnhance
 
 W, H, FPS = 1920, 1080, 30
 NAVY, NAVY2, CYAN, ICE, GOLD, WHITE, RED = (7, 26, 51), (11, 43, 80), (54, 185, 214), (168, 232, 245), (216, 166, 58), (240, 248, 252), (226, 92, 80)
-FONT = os.path.expanduser("~/Library/Fonts/SourceHanSans-VF.otf.ttc")
+_FONT_CANDIDATES = [os.environ.get("FONT_PATH", ""), "~/Library/Fonts/SourceHanSans-VF.otf.ttc", "/Library/Fonts/SourceHanSans-VF.otf.ttc",   # macOS
+    os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts\SourceHanSans-VF.otf.ttc"), r"C:\Windows\Fonts\SourceHanSans-VF.otf.ttc",   # Windows
+    "~/.local/share/fonts/SourceHanSans-VF.otf.ttc", "/usr/share/fonts/opentype/source-han-sans/SourceHanSans-VF.otf.ttc"]   # Linux
+FONT = next((os.path.expanduser(p) for p in _FONT_CANDIDATES if p and os.path.exists(os.path.expanduser(p))), os.path.expanduser(_FONT_CANDIDATES[1]))
 ROOT = (__import__("os").environ.get("PROJECT_ROOT", __import__("os").path.expanduser("~/VideoProject")) + "")
 MEDIA = ROOT + "/02_Research_Assets/ppt_extracted/media/"
 PHOTOS = ROOT + "/05_Generated_Assets/v2/photos/"
